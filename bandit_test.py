@@ -11,7 +11,8 @@ def example_f_string(username):
     cur = conn.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER, username TEXT)")
     # ❌ B608: f-string used to build SQL
-    query = f"SELECT * FROM users WHERE username = '{username}'"
+    query = "SELECT * FROM users WHERE username = ?"
+cur.execute(query, (username,))
     cur.execute(query)
     rows = cur.fetchall()
     conn.close()
@@ -23,6 +24,7 @@ def example_concatenation(table, user_input):
     conn = psycopg2.connect(dbname="testdb", user="test", password="test", host="localhost")
     cur = conn.cursor()
     # ❌ B608: direct concatenation
+cur.execute(query, (user_input,))
     sql = "SELECT * FROM " + table + " WHERE name = '" + user_input + "'"
     cur.execute(sql)
     results = cur.fetchall()
@@ -34,6 +36,7 @@ def example_format(table, record_id):
     conn = sqlite3.connect(":memory:")
     cur = conn.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS items (id INTEGER, val TEXT)")
+cur.execute(query, (table, record_id))
     # ❌ B608: using format() to inject variables into SQL
     cur.execute("DELETE FROM {} WHERE id = {}".format(table, record_id))
     conn.commit()
@@ -43,6 +46,7 @@ def example_percent(emp_name):
     """Vulnerable: '%' operator for string interpolation"""
     conn = sqlite3.connect(":memory:")
     cur = conn.cursor()
+cur.execute(query, (emp_name,))
     cur.execute("CREATE TABLE IF NOT EXISTS employees (id INTEGER, name TEXT, salary INTEGER)")
     # ❌ B608: % interpolation with user input
     query = "SELECT salary FROM employees WHERE name = '%s'" % emp_name
