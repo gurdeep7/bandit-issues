@@ -7,7 +7,8 @@ import frappe
 def example_f_string(username):
     """Vulnerable: f-string insertion of user input into SQL"""
     # ❌ B608: f-string used to build SQL
-    query = f"SELECT * FROM `tabUser` WHERE username = '{username}'"
+    query = "SELECT * FROM `tabUser` WHERE username = %s"
+return frappe.db.sql(query, (username,), as_dict=True)
     return frappe.db.sql(query, as_dict=True)
 
 def example_concatenation(table, user_input):
