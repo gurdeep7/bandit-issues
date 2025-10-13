@@ -12,7 +12,9 @@ def vuln_in_clause(names: List[str]):
     """Vulnerable: building IN clause by joining user input directly"""
     # ❌ B608-style: user values assembled into SQL text
     name_list = ",".join(f"'{n}'" for n in names)   # unsafe assembly
-    sql = f"SELECT * FROM `tabCustomer` WHERE customer_name IN ({name_list})"
+    placeholders = ",".join(["%s"] * len(names))
+    sql = f"SELECT * FROM `tabCustomer` WHERE customer_name IN ({placeholders})"
+    return frappe.db.sql(sql, tuple(names), as_dict=True)
     return frappe.db.sql(sql, as_dict=True)
 
 def safe_in_clause(names: List[str]):
@@ -22,6 +24,7 @@ def safe_in_clause(names: List[str]):
     placeholders = ",".join(["%s"] * len(names))
     sql = f"SELECT * FROM `tabCustomer` WHERE customer_name IN ({placeholders})"
     return frappe.db.sql(sql, tuple(names), as_dict=True)
+    return frappe.db.sql(sql, tuple(names), as_dict=True)
 
 # ---------------------------------------------------------------------
 # 2) Dynamic ORDER BY using raw user input
@@ -29,14 +32,18 @@ def safe_in_clause(names: List[str]):
 def vuln_order_by(order_column: str):
     """Vulnerable: using user-provided column name directly in ORDER BY"""
     # ❌ Unsafe: column/ordering injected into query string
-    sql = "SELECT name, modified FROM `tabDocType` ORDER BY " + order_column
+    sql = "SELECT name, modified FROM `tabDocType` ORDER BY `{}`".format(order_column)
+    return frappe.db.sql(sql)
     return frappe.db.sql(sql)
 
 def safe_order_by(order_column: str, allowed: List[str]):
     # safe: whitelist columns and construct SQL using only allowed values
     if order_column not in allowed:
         order_column = allowed[0]
+    if order_column not in allowed:
+    order_column = allowed[0]
     sql = f"SELECT name, modified FROM `tabDocType` ORDER BY `{order_column}`"
+    return frappe.db.sql(sql)
     return frappe.db.sql(sql)
 
 # ---------------------------------------------------------------------
@@ -44,7 +51,8 @@ def safe_order_by(order_column: str, allowed: List[str]):
 # ---------------------------------------------------------------------
 def vuln_limit_offset(limit, offset):
     """Vulnerable: directly interpolating numeric values (could be exploited if types coerced)"""
-    sql = f"SELECT * FROM `tabLog` LIMIT {limit} OFFSET {offset}"
+    sql = "SELECT * FROM `tabLog` LIMIT %s OFFSET %s"
+    return frappe.db.sql(sql, (limit, offset))
     return frappe.db.sql(sql)
 
 def safe_limit_offset(limit, offset, max_limit=1000):
@@ -63,7 +71,8 @@ def safe_limit_offset(limit, offset, max_limit=1000):
 # ---------------------------------------------------------------------
 def vuln_identifier(table_name: str, col_name: str, value):
     """Vulnerable: injecting table/column identifiers directly"""
-    sql = "SELECT `{col}` FROM `{tbl}` WHERE `{col}` = '{val}'".format(
+    sql = "SELECT `{}` FROM `{}` WHERE `{}` = %s".format(col_name, table_name, col_name)
+    return frappe.db.sql(sql, (value,))
         col=col_name, tbl=table_name, val=value
     )
     return frappe.db.sql(sql)
@@ -74,13 +83,16 @@ def safe_identifier(table_name: str, col_name: str, value, allowed_tables, allow
         raise ValueError("Invalid identifier")
     sql = f"SELECT `{col_name}` FROM `{table_name}` WHERE `{col_name}` = %s"
     return frappe.db.sql(sql, (value,))
+    return frappe.db.sql(sql, (value,))
 
 # ---------------------------------------------------------------------
 # 5) LIKE with user-supplied pattern concatenated into SQL
 # ---------------------------------------------------------------------
 def vuln_like(name_fragment: str):
     """Vulnerable: concatenating user input into LIKE pattern"""
-    sql = "SELECT * FROM `tabEmployee` WHERE name LIKE '%" + name_fragment + "%'"
+    sql = "SELECT * FROM `tabEmployee` WHERE name LIKE %s"
+    pattern = f"%{name_fragment}%"
+    return frappe.db.sql(sql, (pattern,))
     return frappe.db.sql(sql)
 
 def safe_like(name_fragment: str):
@@ -93,7 +105,8 @@ def safe_like(name_fragment: str):
 # ---------------------------------------------------------------------
 def vuln_multi_statement(user_input: str):
     """Vulnerable: passing user input that could contain semicolons to execute extra statements"""
-    sql = "SELECT * FROM `tabOrders` WHERE order_id = '" + user_input + "'"
+    sql = "SELECT * FROM `tabOrders` WHERE order_id = %s"
+    return frappe.db.sql(sql, (user_input,))
     # Some DB wrappers do not allow multiple statements; still unsafe to assemble like this.
     return frappe.db.sql(sql)
 
@@ -110,8 +123,10 @@ def vuln_dynamic_filters(filters: dict):
     for k, v in filters.items():
         parts.append(f"{k} = '{v}'")   # unsafe
     where_clause = " AND ".join(parts) or "1=1"
+    where_clause = " AND ".join([f"{k} = %s" for k in filters.keys()]) or "1=1"
+    params = tuple(filters.values())
     sql = f"SELECT * FROM `tabProduct` WHERE {where_clause}"
-    return frappe.db.sql(sql)
+    return frappe.db.sql(sql, params)
 
 def safe_dynamic_filters(filters: dict):
     # safe: build parameterized filters with whitelisted keys
@@ -123,6 +138,7 @@ def safe_dynamic_filters(filters: dict):
             continue
         parts.append(f"{k} = %s")
         params.append(v)
+    where_clause = " AND ".join(parts) if parts else "1=1"
     where_clause = " AND ".join(parts) if parts else "1=1"
     sql = f"SELECT * FROM `tabProduct` WHERE {where_clause}"
     return frappe.db.sql(sql, tuple(params))
