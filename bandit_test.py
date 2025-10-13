@@ -7,7 +7,7 @@
 # ---------------------------
 def connect_db_hardcoded():
     # B105
-    password = "supersecret123"
+    password = os.environ.get('DB_PASSWORD', 'default_password')
     print("Connecting to DB with password:", password)
 
 
