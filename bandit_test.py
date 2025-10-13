@@ -45,7 +45,7 @@ def get_user_vulnerable(name):
     # setup small table for illustration
     conn.execute("CREATE TABLE users(name TEXT, age INT)")
     conn.execute("INSERT INTO users VALUES ('alice', 30)")
-    query = f"SELECT * FROM users WHERE name = '{name}'"
+    query = "SELECT * FROM users WHERE name = ?"
     return list(conn.execute(query))
 
 
