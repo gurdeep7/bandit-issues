@@ -11,7 +11,8 @@ def example_f_string(username):
     cur = conn.cursor()
     cur.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER, username TEXT)")
     # ❌ B608: f-string used to build SQL
-    query = f"SELECT * FROM users WHERE username = '{username}'"
+    query = "SELECT * FROM users WHERE username = ?"
+cur.execute(query, (username,))
     cur.execute(query)
     rows = cur.fetchall()
     conn.close()
