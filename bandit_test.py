@@ -7,27 +7,27 @@ import frappe
 def example_f_string(username):
     """Vulnerable: f-string insertion of user input into SQL"""
     # ❌ B608: f-string used to build SQL
-    query = f"SELECT * FROM `tabUser` WHERE username = '{username}'"
-    return frappe.db.sql(query, as_dict=True)
+    query = "SELECT * FROM `tabUser` WHERE username = %s"
+    return frappe.db.sql(query, (username,), as_dict=True)
 
 def example_concatenation(table, user_input):
     """Vulnerable: string concatenation with user-controlled values"""
     # ❌ B608: direct concatenation
-    sql = "SELECT * FROM `" + table + "` WHERE name = '" + user_input + "'"
-    return frappe.db.sql(sql, as_dict=True)
+    sql = "SELECT * FROM `{}` WHERE name = %s".format(table)
+    return frappe.db.sql(sql, (user_input,), as_dict=True)
 
 def example_format(table, record_id):
     """Vulnerable: .format() with table/values"""
     # ❌ B608: using format() to inject variables into SQL
-    sql = "DELETE FROM `{}` WHERE id = {}".format(table, record_id)
-    frappe.db.sql(sql)
+    sql = "DELETE FROM `{}` WHERE id = %s".format(table)
+    frappe.db.sql(sql, (record_id,))
     frappe.db.commit()
 
 def example_percent(emp_name):
     """Vulnerable: '%' operator for string interpolation"""
     # ❌ B608: % interpolation with user input
-    query = "SELECT salary FROM `tabEmployee` WHERE name = '%s'" % emp_name
-    return frappe.db.sql(query)
+    query = "SELECT salary FROM `tabEmployee` WHERE name = %s"
+    return frappe.db.sql(query, (emp_name,))
 
 if __name__ == "__main__":
     # Example invocations (for testing scanners only)
